@@ -32,7 +32,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 11.0.100
+          dotnet-version: 11.0.101
       - name: Update the DTO repository from the latest schema
         run: dotnet run --project src/Soenneker.AdaptiveCards.Runner --configuration Release
 
