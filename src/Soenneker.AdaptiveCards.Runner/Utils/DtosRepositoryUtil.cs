@@ -38,26 +38,28 @@ public sealed class DtosRepositoryUtil(IGitUtil gitUtil, IDotnetUtil dotnetUtil,
                 throw new FileNotFoundException("The DTO checkout must contain the Soenneker.AdaptiveCards.Dtos project.", project);
 
             string generatedDirectory = Path.GetFullPath(Path.Combine(projectDirectory, "Generated"));
-            var files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var files = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
+            string prefix = generatedDirectory + Path.DirectorySeparatorChar;
             foreach ((string relative, string source) in result.Files)
             {
                 string path = Path.GetFullPath(Path.Combine(generatedDirectory, relative));
-                if (!path.StartsWith(generatedDirectory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Generated path escaped the DTO Generated directory.");
-                if (File.Exists(path) && !IsGenerated(await File.ReadAllTextAsync(path, cancellationToken)))
+                string? existing = File.Exists(path) ? await File.ReadAllTextAsync(path, cancellationToken) : null;
+                if (existing is not null && !IsGenerated(existing))
                     throw new IOException("Refusing to overwrite a handwritten file: " + path);
-                files.Add(path, source);
+                files.Add(path, existing == source ? null : source);
             }
             if (files.Count == 0)
                 throw new InvalidOperationException("The schema generator returned no DTO files.");
 
             bool changed = false;
-            foreach ((string path, string source) in files)
+            foreach ((string path, string? source) in files)
             {
-                if (File.Exists(path) && await File.ReadAllTextAsync(path, cancellationToken) == source)
+                if (source is null)
                     continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                await File.WriteAllTextAsync(path, source, new UTF8Encoding(false), cancellationToken);
+                await File.WriteAllTextAsync(path, source, cancellationToken);
                 changed = true;
             }
             foreach (string path in Directory.EnumerateFiles(generatedDirectory, "*.cs", SearchOption.AllDirectories))
