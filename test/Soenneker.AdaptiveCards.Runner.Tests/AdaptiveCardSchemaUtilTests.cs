@@ -100,7 +100,7 @@ public sealed class AdaptiveCardSchemaUtilTests
             else
             {
                 status = fileStatus;
-                content = JsonSerializer.Serialize(new { encoding = "base64", content = Convert.ToBase64String(Encoding.UTF8.GetBytes("schema-content")) });
+                content = JsonSerializer.Serialize(new { encoding = "base64", content = Convert.ToBase64String(Encoding.UTF8.GetBytes("schema-content")).Insert(8, "\n") });
             }
             return Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(content) });
         }

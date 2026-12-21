@@ -27,9 +27,12 @@ public sealed class FileOperationsUtil(
             throw new ArgumentException("The schema must define AdaptiveCard.");
         // The upstream document uses HTTPS for the draft-06 dialect; the generator expects its canonical HTTP identifier.
         if (document["$schema"]?.GetValue<string>() == "https://json-schema.org/draft-06/schema#")
+        {
             document["$schema"] = "http://json-schema.org/draft-06/schema#";
+            json = document.ToJsonString();
+        }
 
-        JsonSchemaToCSharpResult result = generator.Generate(document.ToJsonString(), new JsonSchemaToCSharpOptions
+        JsonSchemaToCSharpResult result = generator.Generate(json, new JsonSchemaToCSharpOptions
         {
             Namespace = Constants.Library,
             RootTypeName = "AdaptiveCard",
