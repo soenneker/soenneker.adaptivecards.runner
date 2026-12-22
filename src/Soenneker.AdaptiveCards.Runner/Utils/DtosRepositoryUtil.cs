@@ -82,8 +82,7 @@ public sealed class DtosRepositoryUtil(IGitUtil gitUtil, IDotnetUtil dotnetUtil,
                 logger.LogInformation("{Library} is already up to date", Constants.Library);
                 return;
             }
-            await dotnetUtil.Restore(project, verbosity: "minimal", cancellationToken: cancellationToken);
-            if (!await dotnetUtil.Build(project, configuration: "Release", restore: false, verbosity: "minimal", cancellationToken: cancellationToken))
+            if (!await dotnetUtil.Build(project, configuration: "Release", restore: true, verbosity: "minimal", cancellationToken: cancellationToken))
                 throw new InvalidOperationException("The generated DTO library failed to build; changes were not committed or pushed.");
 
             if (temporary)

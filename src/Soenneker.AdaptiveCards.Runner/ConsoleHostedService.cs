@@ -27,39 +27,47 @@ public sealed class ConsoleHostedService : IHostedService
 
     public Task StartAsync(CancellationToken cancellationToken = default)
     {
-        _appLifetime.ApplicationStarted.Register(() =>
+        _appLifetime.ApplicationStarted.Register(static state =>
         {
-            Task.Run(async () =>
-            {
-                _logger.LogInformation("Running console hosted service ...");
-
-                try
-                {
-                    await _fileOperationsUtil.Process(_appLifetime.ApplicationStopping);
-
-                    _logger.LogInformation("Complete!");
-
-                    _exitCode = 0;
-                }
-                catch (Exception e)
-                {
-                    if (Debugger.IsAttached)
-                        Debugger.Break();
-
-                    _logger.LogError(e, "Unhandled exception");
-
-                    await Task.Delay(2000, cancellationToken);
-                    _exitCode = 1;
-                }
-                finally
-                {
-                    // Stop the application once the work is done
-                    _appLifetime.StopApplication();
-                }
-            }, cancellationToken);
-        });
+            var (service, token) = ((ConsoleHostedService, CancellationToken))state!;
+            _ = service.RunAsync(token);
+        }, (this, cancellationToken));
 
         return Task.CompletedTask;
+    }
+
+    private async Task RunAsync(CancellationToken cancellationToken)
+    {
+        // Yield off the host's startup callback without wrapping the asynchronous work in Task.Run.
+        await Task.CompletedTask.ConfigureAwait(ConfigureAwaitOptions.ForceYielding);
+        if (cancellationToken.IsCancellationRequested)
+            return;
+
+        _logger.LogInformation("Running console hosted service ...");
+
+        try
+        {
+            await _fileOperationsUtil.Process(_appLifetime.ApplicationStopping);
+
+            _logger.LogInformation("Complete!");
+
+            _exitCode = 0;
+        }
+        catch (Exception e)
+        {
+            if (Debugger.IsAttached)
+                Debugger.Break();
+
+            _logger.LogError(e, "Unhandled exception");
+
+            await Task.Delay(2000, cancellationToken);
+            _exitCode = 1;
+        }
+        finally
+        {
+            // Stop the application once the work is done
+            _appLifetime.StopApplication();
+        }
     }
 
     public Task StopAsync(CancellationToken cancellationToken)
