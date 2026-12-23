@@ -1,3 +1,4 @@
+using Soenneker.Utils.File.Abstract;
 using System;
 using System.Buffers;
 using System.Collections.Generic;
@@ -15,7 +16,7 @@ using Soenneker.Utils.Dotnet.Abstract;
 
 namespace Soenneker.AdaptiveCards.Runner.Utils;
 
-public sealed class DtosRepositoryUtil(IGitUtil gitUtil, IDotnetUtil dotnetUtil, IDirectoryUtil directoryUtil,
+public sealed class DtosRepositoryUtil(IGitUtil gitUtil, IDotnetUtil dotnetUtil, IDirectoryUtil directoryUtil, IFileUtil fileUtil,
     IConfiguration configuration, ILogger<DtosRepositoryUtil> logger) : IDtosRepositoryUtil
 {
     public async ValueTask Update(JsonSchemaToCSharpResult result, CancellationToken cancellationToken = default, string? updateDetails = null)
@@ -35,7 +36,7 @@ public sealed class DtosRepositoryUtil(IGitUtil gitUtil, IDotnetUtil dotnetUtil,
 
             string projectDirectory = Path.Combine(repository!, "src", Constants.Library);
             string project = Path.Combine(projectDirectory, Constants.Library + ".csproj");
-            if (!File.Exists(project))
+            if (!await fileUtil.Exists(project, cancellationToken))
                 throw new FileNotFoundException("The DTO checkout must contain the Soenneker.AdaptiveCards.Dtos project.", project);
 
             string generatedDirectory = Path.GetFullPath(Path.Combine(projectDirectory, "Generated"));
@@ -46,7 +47,7 @@ public sealed class DtosRepositoryUtil(IGitUtil gitUtil, IDotnetUtil dotnetUtil,
                 string path = Path.GetFullPath(Path.Combine(generatedDirectory, relative));
                 if (!path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Generated path escaped the DTO Generated directory.");
-                if (!File.Exists(path))
+                if (!await fileUtil.Exists(path, cancellationToken))
                 {
                     files.Add(path, source);
                     continue;
@@ -65,15 +66,15 @@ public sealed class DtosRepositoryUtil(IGitUtil gitUtil, IDotnetUtil dotnetUtil,
             {
                 if (source is null)
                     continue;
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-                await File.WriteAllTextAsync(path, source, cancellationToken);
+                await directoryUtil.Create(Path.GetDirectoryName(path)!, cancellationToken: cancellationToken);
+                await fileUtil.Write(path, source, cancellationToken: cancellationToken);
                 changed = true;
             }
-            foreach (string path in Directory.EnumerateFiles(generatedDirectory, "*.cs", SearchOption.AllDirectories))
+            foreach (string path in await directoryUtil.GetFilesByExtension(generatedDirectory, ".cs", recursive: true, cancellationToken: cancellationToken))
             {
                 if (files.ContainsKey(path) || !(await InspectFile(path, null, cancellationToken)).Generated)
                     continue;
-                File.Delete(path);
+                await fileUtil.Delete(path, cancellationToken: cancellationToken);
                 changed = true;
             }
 
@@ -99,7 +100,7 @@ public sealed class DtosRepositoryUtil(IGitUtil gitUtil, IDotnetUtil dotnetUtil,
         }
         finally
         {
-            if (temporary && Directory.Exists(repository))
+            if (temporary && repository is not null && await directoryUtil.Exists(repository))
             {
                 string fullPath = Path.GetFullPath(repository);
                 if (!fullPath.StartsWith(Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())) + Path.DirectorySeparatorChar,
